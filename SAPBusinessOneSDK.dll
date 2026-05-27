@@ -1,0 +1,99 @@
+using Microsoft.Extensions.Configuration;
+using System;
+
+namespace Proar.CadastroAeronaves.Worker.Configuration
+{
+    /// <summary>
+    /// Configurações do Worker com suporte a variáveis de ambiente e appsettings.json.
+    /// Prioridade: Variável de Ambiente > appsettings.json.
+    /// Valores criptografados (prefixo "ENCRYPTED:") são descriptografados automaticamente.
+    /// </summary>
+    public class WorkerSettings
+    {
+        private static IConfiguration? _configuration;
+
+        /// <summary>
+        /// Inicializa a configuração (deve ser chamado no Program.cs).
+        /// </summary>
+        public static void SetConfiguration(IConfiguration config) => _configuration = config;
+
+        /// <summary>
+        /// Obtém configuração prioritizando variável de ambiente e descriptografando se necessário.
+        /// </summary>
+        private static string GetContentConfig(string environmentVariable, string jsonConfiguration)
+        {
+            string value = Environment.GetEnvironmentVariable(environmentVariable)
+                           ?? _configuration?[jsonConfiguration]
+                           ?? string.Empty;
+
+            if (Security.EncryptionService.IsEncrypted(value))
+            {
+                return Security.EncryptionService.Decrypt(value);
+            }
+
+            return value;
+        }
+
+        // ============================================
+        // SAP HANA DATABASE CONNECTION
+        // ============================================
+
+        public static string GetHanaServer => GetContentConfig("PROAR_HANA_SERVER", "Sap:Hana:Server");
+        public static string GetHanaDatabase => GetContentConfig("PROAR_HANA_DATABASE", "Sap:Hana:Database");
+        public static string GetHanaUser => GetContentConfig("PROAR_HANA_USER", "Sap:Hana:User");
+        public static string GetHanaPassword => GetContentConfig("PROAR_HANA_PASSWORD", "Sap:Hana:Password");
+
+        // ============================================
+        // SAP B1 USER CREDENTIALS (ServiceLayer)
+        // ============================================
+
+        public static string GetSapUser => GetContentConfig("PROAR_SAP_USER", "Sap:User");
+        public static string GetSapPassword => GetContentConfig("PROAR_SAP_PASSWORD", "Sap:Password");
+
+        // ============================================
+        // INTEGRATION
+        // ============================================
+
+        /// <summary>
+        /// Caminho da pasta onde o Worker irá capturar os arquivos JSON.
+        /// Este valor NÃO é criptografado (é um caminho de pasta).
+        /// </summary>
+        public static string GetJsonFolderPath => GetContentConfig("PROAR_JSON_FOLDER_PATH", "Integration:JsonFolderPath");
+
+        // ============================================
+        // CRONJOB CONFIGURATION
+        // ============================================
+
+        /// <summary>
+        /// Expressão cron do job principal de Cadastro de Aeronaves.
+        /// Padrão: "*/10 * * * *" (a cada 10 minutos) — usado para testes.
+        /// Em produção, será alterado para hora em hora.
+        /// Pode ser sobrescrito em appsettings.json (CronJobs:CadastroAeronaves)
+        /// ou via variável de ambiente PROAR_CADASTRO_AERONAVES_CRON.
+        /// </summary>
+        public static string GetCadastroAeronavesCron
+        {
+            get
+            {
+                var cron = GetContentConfig("PROAR_CADASTRO_AERONAVES_CRON", "CronJobs:CadastroAeronaves");
+                return string.IsNullOrWhiteSpace(cron) ? "*/10 * * * *" : cron;
+            }
+        }
+
+        // ============================================
+        // VALIDATION
+        // ============================================
+
+        /// <summary>
+        /// Verifica se todas as configurações obrigatórias estão preenchidas.
+        /// </summary>
+        public static bool HasValidConfiguration =>
+            !string.IsNullOrEmpty(GetHanaServer) &&
+            !string.IsNullOrEmpty(GetHanaDatabase) &&
+            !string.IsNullOrEmpty(GetHanaUser) &&
+            !string.IsNullOrEmpty(GetHanaPassword) &&
+            !string.IsNullOrEmpty(GetSapUser) &&
+            !string.IsNullOrEmpty(GetSapPassword) &&
+            !string.IsNullOrEmpty(GetJsonFolderPath);
+    }
+}

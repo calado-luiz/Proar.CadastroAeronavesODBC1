@@ -1,0 +1,17 @@
+namespace Proar.CadastroAeronaves.Worker.SAP.Schema
+{
+    /// <summary>
+    /// Contrato para inicializadores de schema do banco SAP.
+    /// Cada implementação é responsável por garantir que uma tabela específica
+    /// (e seus campos) exista — criando o que estiver faltando, sem alterar o existente.
+    /// </summary>
+    public interface ISchemaInitializer
+    {
+        /// <summary>
+        /// Executa a verificação e criação do schema, se necessário.
+        /// Operação idempotente: pode ser chamada a cada startup sem efeitos colaterais.
+        /// </summary>
+        /// <returns>True se o schema está pronto para uso ao final da execução.</returns>
+        bool EnsureSchema();
+    }
+}
